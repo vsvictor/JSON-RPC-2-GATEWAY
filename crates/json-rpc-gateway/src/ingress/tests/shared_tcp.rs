@@ -196,6 +196,7 @@ async fn one_listener_dispatches_tcp_websocket_http_and_tls_directly() {
         Some(server_tls),
         Arc::new(runtime),
         shutdown.clone(),
+        Arc::default(),
     ));
 
     let mut raw = TcpStream::connect(address).await.unwrap();

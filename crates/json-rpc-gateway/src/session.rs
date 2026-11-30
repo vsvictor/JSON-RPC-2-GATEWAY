@@ -21,6 +21,7 @@ struct ClientRegistration {
 #[derive(Default)]
 pub struct SessionRegistry {
     metadata: std::sync::Mutex<()>,
+    pub(crate) connections: Arc<crate::connections::ConnectionRegistry>,
     sessions: DashMap<String, ClientSession>,
     clients: DashMap<String, ClientRegistration>,
     authenticated_sessions: DashMap<String, String>,

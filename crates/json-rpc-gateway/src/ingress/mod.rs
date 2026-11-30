@@ -74,6 +74,7 @@ struct Identity {
 
 pub struct GatewayIngress {
     protocol: Arc<dyn JsonRpcProtocol>,
+    connections: Arc<crate::connections::ConnectionRegistry>,
     bind: Vec<IpAddr>,
     ports: std::collections::HashMap<TransportKind, u16>,
     max_connections: usize,
@@ -90,6 +91,7 @@ impl GatewayIngress {
         Self {
             standalone: MultiTransportServer::new(protocol.clone()),
             protocol,
+            connections: Arc::default(),
             bind: Vec::new(),
             ports: Default::default(),
             max_connections: ServerLimits::default().max_connections,
@@ -99,6 +101,13 @@ impl GatewayIngress {
             srt_config: None,
             iot: gateway_iot::GatewayIotIngress::default(),
         }
+    }
+
+    pub(crate) fn set_connections(
+        &mut self,
+        connections: Arc<crate::connections::ConnectionRegistry>,
+    ) {
+        self.connections = connections;
     }
 
     pub fn set_bind(&mut self, bind: impl IntoIterator<Item = IpAddr>) -> &mut Self {
@@ -255,7 +264,11 @@ impl GatewayIngress {
             if kinds.len() == 1
                 && !matches!(
                     kinds[0].socket(),
-                    TransportSocket::Tcp | TransportSocket::Udp | TransportSocket::UdpLite
+                    TransportSocket::Tcp
+                        | TransportSocket::Udp
+                        | TransportSocket::UdpLite
+                        | TransportSocket::Sctp
+                        | TransportSocket::Dccp
                 )
             {
                 self.standalone.set_port(kinds[0], self.ports[&kinds[0]]);
@@ -323,12 +336,19 @@ impl GatewayIngress {
                 let protocol = self.protocol.clone();
                 let runtime = runtime.clone();
                 let aliases = kinds.clone();
+                let connections = self.connections.clone();
                 Ok(Listener {
                     kinds: aliases,
                     address,
                     transport: RunningTransport::spawn(move |shutdown| {
                         Box::pin(crate::ingress::shared_tcp::serve(
-                            listener, kinds, protocol, tls, runtime, shutdown,
+                            listener,
+                            kinds,
+                            protocol,
+                            tls,
+                            runtime,
+                            shutdown,
+                            connections,
                         ))
                     }),
                 })
@@ -336,15 +356,29 @@ impl GatewayIngress {
             #[cfg(any(target_os = "linux", target_os = "android"))]
             TransportSocket::Sctp => {
                 let websocket = Arc::new(JsonRpcWebSocket::new(self.protocol.clone()));
-                let protocol = crate::ingress::shared_association::protocol_adapter(
-                    Some(self.protocol.clone()),
-                    Some(
-                        json_rpc_2_websockets::server::transports::protocol_adapter_with_kind(
-                            websocket, "ws-sctp",
-                        ),
+                let raw = kinds.iter().any(|kind| kind.id() == "sctp");
+                let ws = kinds.iter().any(|kind| kind.id() == "ws-sctp");
+                let ws_protocol =
+                    json_rpc_2_websockets::server::transports::protocol_adapter_with_kind(
+                        websocket, "ws-sctp",
+                    );
+                let protocol = match (raw, ws) {
+                    (true, false) => self.protocol.clone(),
+                    (false, true) => ws_protocol,
+                    (true, true) => crate::ingress::shared_association::protocol_adapter(
+                        Some(self.protocol.clone()),
+                        Some(ws_protocol),
                     ),
-                );
-                let transport = SctpTransport::bind(address)?.with_runtime(runtime.clone());
+                    (false, false) => unreachable!("SCTP group has no SCTP transport"),
+                };
+                let registry = self.connections.clone();
+                let observer = Arc::new(move |peer| {
+                    Ok(Box::new(registry.open("sctp", Arc::new(move || peer)))
+                        as Box<dyn Send + Sync>)
+                });
+                let transport = SctpTransport::bind(address)?
+                    .with_runtime(runtime.clone())
+                    .with_connection_observer(observer);
                 Ok(Listener {
                     kinds,
                     address: transport.local_addr(),
@@ -354,15 +388,29 @@ impl GatewayIngress {
             #[cfg(any(target_os = "linux", target_os = "android"))]
             TransportSocket::Dccp => {
                 let websocket = Arc::new(JsonRpcWebSocket::new(self.protocol.clone()));
-                let protocol = crate::ingress::shared_association::protocol_adapter(
-                    Some(self.protocol.clone()),
-                    Some(
-                        json_rpc_2_websockets::server::transports::protocol_adapter_with_kind(
-                            websocket, "ws-dccp",
-                        ),
+                let raw = kinds.iter().any(|kind| kind.id() == "dccp");
+                let ws = kinds.iter().any(|kind| kind.id() == "ws-dccp");
+                let ws_protocol =
+                    json_rpc_2_websockets::server::transports::protocol_adapter_with_kind(
+                        websocket, "ws-dccp",
+                    );
+                let protocol = match (raw, ws) {
+                    (true, false) => self.protocol.clone(),
+                    (false, true) => ws_protocol,
+                    (true, true) => crate::ingress::shared_association::protocol_adapter(
+                        Some(self.protocol.clone()),
+                        Some(ws_protocol),
                     ),
-                );
-                let transport = DccpTransport::bind(address)?.with_runtime(runtime.clone());
+                    (false, false) => unreachable!("DCCP group has no DCCP transport"),
+                };
+                let registry = self.connections.clone();
+                let observer = Arc::new(move |peer| {
+                    Ok(Box::new(registry.open("dccp", Arc::new(move || peer)))
+                        as Box<dyn Send + Sync>)
+                });
+                let transport = DccpTransport::bind(address)?
+                    .with_runtime(runtime.clone())
+                    .with_connection_observer(observer);
                 Ok(Listener {
                     kinds,
                     address: transport.local_addr(),
@@ -493,6 +541,7 @@ impl GatewayIngress {
             })
             .transpose()?;
         let protocol = self.protocol.clone();
+        let registry = self.connections.clone();
         #[allow(unused_variables)]
         let runtime = runtime.clone();
         let aliases = kinds.clone();
@@ -596,14 +645,32 @@ impl GatewayIngress {
                         let protocol = protocol.clone();
                         let runtime = runtime.clone();
                         let kinds = kinds.clone();
+                        let registry = registry.clone();
                         children.push(RunningTransport::spawn(move |stop| {
                             Box::pin(crate::ingress::shared_quic::serve(
-                                endpoint, kinds, protocol, runtime, stop,
+                                endpoint, kinds, protocol, runtime, stop, registry,
                             ))
                         }));
                     }
                     #[cfg(feature = "srt")]
                     if let Some(srt) = srt {
+                        let registry = registry.clone();
+                        let relay_for_observer =
+                            relay.clone().expect("SRT transport requires its relay");
+                        let observer = Arc::new(move |relay_peer| {
+                            let peer =
+                                relay_for_observer
+                                    .external_peer(relay_peer)
+                                    .ok_or_else(|| {
+                                        io::Error::new(
+                                            io::ErrorKind::NotFound,
+                                            "SRT relay peer mapping is unavailable",
+                                        )
+                                    })?;
+                            Ok(Box::new(registry.open("srt", Arc::new(move || peer)))
+                                as Box<dyn Send + Sync>)
+                        });
+                        let srt = srt.with_connection_observer(observer);
                         let raw = kinds.iter().any(|kind| kind.id() == "srt");
                         let raw_protocol = protocol.clone();
 

@@ -198,6 +198,38 @@ Remote PID/version/uptime and secrets are not exposed. No business payload is
 parsed, no network health check is triggered, and no pool slot is awaited.
 Control Plane remains trusted-network-only and has no authentication.
 
+### Client connections / Клієнтські з'єднання
+
+Send `{"action":"list_connections","limit":100}` followed by `\n` to
+`CONTROL_PORT`. Each entry has a gateway-local `id`, the physical carrier
+(`tcp`, `quic`, `sctp`, `dccp` or `srt`) and the peer socket address. TCP includes
+TLS, HTTP/1.1 and WebSocket upgrades; QUIC includes HTTP/3. QUIC addresses are read from the
+live connection and can change after migration. Datagram requests, outbound
+broker/backend/database connections and the Control Plane itself are excluded.
+Use `next_after_id` as `after_id` in the next request while it is present.
+The limit is 1–100, default 100. Pages are live, not a single atomic snapshot:
+connections can open or close between requests.
+
+SRT records the external client address, not the gateway's internal relay
+address. `complete` indicates transport coverage, not snapshot consistency or
+completion of pagination. The Control Plane is unauthenticated and must only
+be accessible from a trusted network.
+
+Надішліть `{"action":"list_connections","limit":100}` і `\n` на
+`CONTROL_PORT`. Кожен запис містить локальний `id` шлюзу, фізичний транспорт
+(`tcp`, `quic`, `sctp`, `dccp` або `srt`) та адресу клієнта. TCP включає TLS, HTTP/1.1 і оновлення
+до WebSocket; QUIC включає HTTP/3. Адреса QUIC зчитується з активного
+з'єднання і може змінитися після міграції. Datagram-запити, вихідні з'єднання
+до брокерів, backend і баз даних та сам Control Plane не включаються.
+Поки присутнє `next_after_id`, передавайте його як `after_id` у наступному
+запиті. Ліміт — 1–100, типовий — 100. Сторінки не є єдиним атомарним
+знімком: з'єднання можуть відкриватися і закриватися між запитами.
+
+Для SRT записується зовнішня адреса клієнта, а не адреса внутрішнього relay.
+`complete` означає покриття транспортів, а не атомарність знімка чи завершення
+пагінації. Control Plane не має автентифікації та має бути доступним лише у
+довіреній мережі.
+
 The workspace uses an Adapter (`GatewayProtocol`), an asynchronous Message Bus (`IncomingEnvelope`), a Strategy (`LoadBalancingStrategy`, default `RoundRobin`), a Pool (`BackendPool`), and a Registry (`SessionRegistry`).
 
 The merged upstream extensions in `start` provide `TransportContext`, session lifecycle callbacks, context-aware JSON-RPC handlers, and transport-specific push channels, plus binary backend metadata, notification acknowledgements, owned ingress dispatch, and segmented outbound messages. Sessionless/request-only carriers intentionally reject unsolicited push. Universal zero-copy across carrier libraries/kernel boundaries is not claimed; DCCP runtime verification still requires a kernel with DCCP support.

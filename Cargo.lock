@@ -1491,7 +1491,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-client"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "bytes",
  "json-rpc-2-core",
@@ -1505,7 +1505,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-core"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "aes-gcm",
  "bytes",
@@ -1517,7 +1517,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-datagram"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "bytes",
  "json-rpc-2-core",
@@ -1532,7 +1532,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-iot"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "bytes",
  "futures-util",
@@ -1551,7 +1551,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-macros"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1561,7 +1561,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-quic"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "axum",
  "base64",
@@ -1583,7 +1583,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-runtime"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "axum",
  "base64",
@@ -1613,7 +1613,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-server"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "anyhow",
  "arc-swap",
@@ -1631,7 +1631,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-tcp"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "axum",
  "bytes",
@@ -1652,7 +1652,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-transport"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "bytes",
  "http-body",
@@ -1670,7 +1670,7 @@ dependencies = [
 [[package]]
 name = "json-rpc-2-websockets"
 version = "0.1.0"
-source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=af8d04dbbaee05fa1514caa07a37808d5973d100#af8d04dbbaee05fa1514caa07a37808d5973d100"
+source = "git+https://github.com/vsvictor/JSON-RPC-2.git?rev=f6017a429441298aaec2e5cf6fa4dfb91064f72b#f6017a429441298aaec2e5cf6fa4dfb91064f72b"
 dependencies = [
  "axum",
  "base64",

@@ -1,5 +1,6 @@
 mod components;
 mod config;
+mod connections;
 mod control_plane;
 mod gateway;
 mod ingress;
@@ -62,6 +63,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         .await
         .with_context(|| format!("binding Control Plane at {control_address}"))?;
     let mut server = GatewayIngress::new(gateway.multiplexed_protocol());
+    server.set_connections(gateway.sessions().connections.clone());
     server.set_bind([config.bind]);
     server.set_max_connections(config.max_connections);
     tracing::info!(

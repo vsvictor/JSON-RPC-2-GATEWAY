@@ -19,6 +19,7 @@ pub(crate) async fn serve(
     protocol: Arc<dyn JsonRpcProtocol>,
     runtime: Arc<TransportRuntime>,
     shutdown: CancellationToken,
+    registry: Arc<crate::connections::ConnectionRegistry>,
 ) -> io::Result<()> {
     let multiplexor =
         StreamMultiplexor::with_limit(runtime.limits.max_connections, runtime.metrics.clone());
@@ -36,6 +37,7 @@ pub(crate) async fn serve(
         let runtime = runtime.clone();
         let shutdown = shutdown.clone();
         let kinds = kinds.clone();
+        let registry = registry.clone();
         connections
             .spawn(async move {
                 let peer = incoming.remote_address();
@@ -45,6 +47,9 @@ pub(crate) async fn serve(
                 };
                 match connecting {
                     Ok(connection) => {
+                        let observed = connection.clone();
+                        let _lease =
+                            registry.open("quic", Arc::new(move || observed.remote_address()));
                         dispatch(connection, kinds, protocol, runtime, shutdown).await;
                     }
                     Err(error) => {

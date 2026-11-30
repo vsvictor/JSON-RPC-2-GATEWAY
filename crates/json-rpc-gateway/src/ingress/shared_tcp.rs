@@ -46,6 +46,7 @@ pub async fn serve(
     tls: Option<Arc<rustls::ServerConfig>>,
     runtime: Arc<TransportRuntime>,
     shutdown: CancellationToken,
+    registry: Arc<crate::connections::ConnectionRegistry>,
 ) -> io::Result<()> {
     if kinds.is_empty() {
         return Err(io::Error::new(
@@ -128,6 +129,7 @@ pub async fn serve(
         let tls = tls.clone();
         let http_router = http_router.clone();
         let shutdown = shutdown.clone();
+        let lease = registry.open("tcp", Arc::new(move || peer));
         connections.spawn(async move {
             let _permit = permit;
             if let Err(error) = handle_connection(
@@ -139,6 +141,7 @@ pub async fn serve(
                 runtime,
                 http_router,
                 shutdown,
+                lease,
             )
             .await
                 && error.kind() != io::ErrorKind::NotConnected
@@ -208,7 +211,7 @@ fn build_http_router(
 
 #[allow(clippy::too_many_arguments)]
 async fn handle_connection(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: std::net::SocketAddr,
     kinds: Arc<Vec<TransportKind>>,
     protocol: Arc<dyn JsonRpcProtocol>,
@@ -216,8 +219,13 @@ async fn handle_connection(
     runtime: Arc<TransportRuntime>,
     http_router: Option<EmbeddedRouter>,
     shutdown: CancellationToken,
+    lease: Arc<crate::connections::ConnectionLease>,
 ) -> io::Result<()> {
     apply_tcp_stream_tuning(&stream, &runtime.tcp_tuning)?;
+    let mut stream = TrackedIo {
+        inner: stream,
+        _lease: lease,
+    };
     let first = tokio::select! {
         _ = shutdown.cancelled() => return Ok(()),
         first = timeout(PREFIX_TIMEOUT, stream.read_u8()) => match first {
@@ -286,6 +294,39 @@ async fn handle_connection(
                 )
                 .await;
             }
+        }
+    }
+
+    struct TrackedIo<S> {
+        inner: S,
+        _lease: Arc<crate::connections::ConnectionLease>,
+    }
+
+    impl<S: AsyncRead + Unpin> AsyncRead for TrackedIo<S> {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.inner).poll_read(cx, buf)
+        }
+    }
+
+    impl<S: AsyncWrite + Unpin> AsyncWrite for TrackedIo<S> {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<io::Result<usize>> {
+            Pin::new(&mut self.inner).poll_write(cx, buf)
+        }
+
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.inner).poll_flush(cx)
+        }
+
+        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+            Pin::new(&mut self.inner).poll_shutdown(cx)
         }
     }
 

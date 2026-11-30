@@ -14,10 +14,20 @@ use crate::session::SessionRegistry;
 
 const MAX_CONTROL_LINE_BYTES: usize = 64 * 1024;
 
+#[cfg(test)]
+#[path = "control_plane/tests.rs"]
+mod connection_tests;
+
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 enum ControlCommand {
     ListComponents,
+    ListConnections {
+        #[serde(default)]
+        after_id: u64,
+        #[serde(default = "default_connection_limit")]
+        limit: usize,
+    },
     ListMethods,
     ListBackends,
     AddBackend {
@@ -80,6 +90,16 @@ struct ControlResponse {
     transports: Option<Vec<crate::transport_policy::TransportStatus>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     backends: Option<Vec<json_rpc_balancer::BackendSnapshot>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    connections: Option<Vec<crate::connections::ConnectionSnapshot>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_after_id: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unsupported_transports: Option<Vec<String>>,
+}
+
+fn default_connection_limit() -> usize {
+    100
 }
 
 impl ControlResponse {
@@ -95,6 +115,9 @@ impl ControlResponse {
             errors: None,
             transports: None,
             backends: None,
+            connections: None,
+            next_after_id: None,
+            unsupported_transports: None,
         }
     }
 
@@ -110,6 +133,9 @@ impl ControlResponse {
             errors: None,
             transports: None,
             backends: None,
+            connections: None,
+            next_after_id: None,
+            unsupported_transports: None,
         }
     }
 }
@@ -183,6 +209,29 @@ async fn process_command(
     sessions: &SessionRegistry,
     inventory: &ComponentInventory,
 ) -> ControlResponse {
+    if let ControlCommand::ListConnections { after_id, limit } = command {
+        if !(1..=100).contains(&limit) {
+            return ControlResponse::failure("InvalidConnectionLimit");
+        }
+        let mut connections: Vec<_> = sessions
+            .connections
+            .snapshot()
+            .into_iter()
+            .filter(|connection| connection.id > after_id)
+            .collect();
+        let next_after_id = if connections.len() > limit {
+            Some(connections[limit - 1].id)
+        } else {
+            None
+        };
+        connections.truncate(limit);
+        let mut response = ControlResponse::success(None);
+        response.complete = Some(true);
+        response.unsupported_transports = Some(Vec::new());
+        response.connections = Some(connections);
+        response.next_after_id = next_after_id;
+        return response;
+    }
     if matches!(
         command,
         ControlCommand::ListBackends
@@ -255,6 +304,7 @@ async fn process_command(
 fn process_session_command(command: ControlCommand, sessions: &SessionRegistry) -> ControlResponse {
     let action = match &command {
         ControlCommand::ListComponents
+        | ControlCommand::ListConnections { .. }
         | ControlCommand::ListBackends
         | ControlCommand::AddBackend { .. }
         | ControlCommand::SetBackendEnabled { .. }
@@ -270,6 +320,7 @@ fn process_session_command(command: ControlCommand, sessions: &SessionRegistry) 
     };
     let result = match command {
         ControlCommand::ListComponents
+        | ControlCommand::ListConnections { .. }
         | ControlCommand::ListBackends
         | ControlCommand::AddBackend { .. }
         | ControlCommand::SetBackendEnabled { .. }
